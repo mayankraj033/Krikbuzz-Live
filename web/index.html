@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102759">
+<title>Krikbuzz Live · India vs Australia</title>
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="logo" href="/" aria-label="Krikbuzz Live home"><img src="/icon.svg" alt="">Krikbuzz<span>Live</span></a>
+  <div class="actions">
+    <button class="ask" id="askOpen"><i data-icon="spark"></i><span>Ask<span class="wide"> the match</span></span></button>
+    <button class="bell" id="notify" aria-label="Turn on wicket alerts" aria-pressed="false" title="Wicket alerts"><i data-icon="bell"></i></button>
+    <button class="primary" id="account">Sign in</button>
+  </div>
+</div></header>
+<main class="wrap">
+<div id="notice" role="status" hidden></div>
+<section class="hero" aria-label="India versus Australia live scoreboard">
+  <div class="art" aria-hidden="true"></div>
+  <div class="heroInner">
+    <div class="meta"><span id="status" class="badge">SYNCING</span><b>T20</b><span class="dot">•</span><span>Wankhede Stadium, Mumbai</span></div>
+    <h1 id="score" aria-live="polite" aria-atomic="true">Loading the match…</h1>
+    <div id="context"></div>
+    <div class="strip"><span id="rate">CRR &nbsp; —</span><span class="rule"></span><span>This over</span><div id="recent" aria-label="Deliveries this over"></div></div>
+  </div>
+  <span class="sim"><i data-icon="activity"></i>Demo match</span>
+</section>
+<nav aria-label="Match views">
+  <button data-view="live" aria-current="page"><i data-icon="radio"></i>Live<span class="wide">&nbsp;match</span></button>
+  <button data-view="scorecard"><i data-icon="card"></i>Scorecard</button>
+  <button data-view="board"><i data-icon="cup"></i>Leaderboard</button>
+  <button data-view="chat" class="narrow"><i data-icon="chat"></i>Chat</button>
+</nav>
+<div class="columns" id="columns" data-view="live">
+  <div class="mainCol">
+    <section class="card" id="feedPanel">
+      <div class="heading"><h2>Ball by ball</h2>
+        <div class="filters" aria-label="Filter deliveries">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="big" aria-pressed="false">4s &amp; 6s</button>
+          <button data-filter="out" aria-pressed="false">Wickets</button>
+        </div>
+      </div>
+      <div id="feed"><p class="empty">Waiting for the first delivery…</p></div>
+      <button id="more" hidden>Show earlier balls</button>
+    </section>
+    <section id="scorePanel" class="card" hidden><div class="heading"><h2>Scorecard</h2><select aria-label="Innings" id="innings"></select></div><div id="stats"></div></section>
+    <section id="boardPanel" class="card" hidden><div class="heading"><h2>Leaderboard</h2><span class="caption">This match</span></div><div id="leaders"></div></section>
+    <section id="summary" class="card" hidden></section>
+  </div>
+  <aside>
+    <section class="card" id="predict">
+      <div class="heading"><h2><i data-icon="target"></i>Predict the over</h2><button id="points" title="Open leaderboard">0 pts</button></div>
+      <p id="prompt">Waiting for the next over…</p>
+      <div id="options"><button data-bucket="0-5">0–5</button><button data-bucket="6-10">6–10</button><button data-bucket="11+">11+</button></div>
+      <div class="hint" id="hint" role="status"></div>
+    </section>
+    <section class="card" id="chatPanel">
+      <div class="heading"><h2><i data-icon="chat"></i>Fan chat</h2><span class="connected" id="chatStatus">Joining</span></div>
+      <div id="messages" role="log" aria-live="polite" aria-label="Fan messages"></div>
+      <form id="chatForm" class="composer"><input aria-label="Chat message" id="chatInput" placeholder="Say something…" maxlength="280" required autocomplete="off"><button class="primary" aria-label="Send message"><i data-icon="send"></i></button></form>
+    </section>
+  </aside>
+</div>
+<footer>Krikbuzz Live &nbsp;·&nbsp; Simulated T20 <span id="mode"></span></footer>
+</main>
+<dialog id="authModal" aria-labelledby="authTitle">
+  <div class="heading"><h2 id="authTitle">Sign in</h2><button class="close" aria-label="Close"><i data-icon="close"></i></button></div>
+  <form id="authForm">
+    <label id="nameBox" hidden>Display name<input id="name" maxlength="36" autocomplete="nickname"></label>
+    <label>Email<input type="email" id="email" required maxlength="254" autocomplete="email"></label>
+    <label>Password<input type="password" id="password" placeholder="At least 8 characters" minlength="8" maxlength="256" required autocomplete="current-password"></label>
+    <div class="error" id="authError" role="alert"></div>
+    <button id="submitAuth" class="primary">Sign in</button>
+    <button id="switch" type="button">New here? Create an account</button>
+  </form>
+  <div id="profile" hidden><p id="address"></p><button class="primary" id="logout">Sign out</button></div>
+</dialog>
+<dialog id="askModal" aria-labelledby="askTitle">
+  <div class="heading"><h2 id="askTitle"><i data-icon="spark"></i>Ask the match</h2><button class="close" aria-label="Close"><i data-icon="close"></i></button></div>
+  <p class="caption">Answers use the current innings’ recorded deliveries.</p>
+  <div class="suggestions"><button>Who is the top scorer?</button><button>How many sixes?</button><button>Runs in the last over?</button><button>Who is on strike?</button></div>
+  <div id="answers" role="log"></div>
+  <form id="askForm" class="composer"><input id="question" maxlength="240" aria-label="Question" placeholder="Ask about this innings…" required autocomplete="off"><button type="button" id="mic" aria-label="Speak your question" hidden><i data-icon="mic"></i></button><button aria-label="Ask" class="primary"><i data-icon="send"></i></button></form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
