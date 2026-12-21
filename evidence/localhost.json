@@ -1,0 +1,12 @@
+{
+  "clients": 50,
+  "live_balls": 12,
+  "received": 600,
+  "first_seq": 53,
+  "last_seq": 64,
+  "p50_ms": 3.0,
+  "p95_ms": 4,
+  "max_ms": 4,
+  "max_interval_ms": 2508,
+  "passed": true
+}
