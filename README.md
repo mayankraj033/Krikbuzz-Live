@@ -2,6 +2,10 @@
 
 A phone-first India vs Australia T20 match centre. The demo runs a new delivery every 2.5 seconds, even if nobody is watching. Open it in two tabs to see the same score, chat and leaderboard.
 
+[Open the public demo](https://krikbuzz-live-mr.constantnorth128.chatgpt.site) · [Check API health](https://krikbuzz-live-mr.constantnorth128.chatgpt.site/api/health)
+
+The free demo uses a serverless JavaScript backend with D1 storage and the match centre UI. It replays a timed sequence of simulated deliveries. Commentary uses templates, answers come from match statistics, and chat uses rule-based filtering. For live model inference and the Python WebSocket hub, run the Docker setup below.
+
 ## Start on a Mac with local AI
 
 With Docker Desktop running, execute `bash launch-local.sh`. This starts a private Ollama container, downloads Qwen 2.5 0.5B and opens the match at [localhost on port 8092](http://localhost:8092). Choose a different free port with `KRIK_PORT=8093 bash launch-local.sh`. The first start needs internet access for images and model weights. No model account or API key is used. Small models may misclassify chat, particularly multilingual messages.
