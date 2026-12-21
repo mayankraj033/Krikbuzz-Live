@@ -1,0 +1,4 @@
+FROM ollama/ollama:latest
+ENV OLLAMA_HOST=[::]:11434 OLLAMA_CONTEXT_LENGTH=1024 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=10m
+COPY start.sh /start.sh
+ENTRYPOINT ["/bin/sh","/start.sh"]
