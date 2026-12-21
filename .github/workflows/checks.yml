@@ -1,0 +1,27 @@
+name: Krikbuzz checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt playwright
+      - run: python -m unittest discover -s tests -v
+      - run: node --check web/app.js && node --check web/sw.js && node tests/client.mjs
+      - run: python -m playwright install --with-deps chromium
+      - name: Start two WebSocket hubs
+        run: docker compose -f compose.yaml -f compose.cluster.yaml up -d --build --wait --wait-timeout 120
+      - name: Check mobile, desktop, AI fallback, chat and offline scorecard
+        run: python tests/browser_smoke.py --url http://127.0.0.1:8090/
+      - name: Verify fan-out through Nginx
+        run: python tests/fanout.py --url http://127.0.0.1:8090 --balls 12
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.cluster.yaml logs --tail 100
+      - if: always()
+        run: docker compose -f compose.yaml -f compose.cluster.yaml down
