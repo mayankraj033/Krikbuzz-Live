@@ -1,10 +1,14 @@
 # Krikbuzz Live
 
-A phone-first India vs Australia T20 match centre. The demo runs a new delivery every 2.5 seconds, even if nobody is watching. Open it in two tabs to see the same score, chat and leaderboard.
+A phone-first India vs Australia T20 match centre. The simulator delivers a ball every 2.5 seconds while the server runs. Open it in two tabs to see the same score, chat and leaderboard.
 
-[Open the public demo](https://krikbuzz-live-mr.constantnorth128.chatgpt.site) · [Check API health](https://krikbuzz-live-mr.constantnorth128.chatgpt.site/api/health)
+[Open the public demo](https://krikbuzz-live-uem6.onrender.com) · [Check API health](https://krikbuzz-live-uem6.onrender.com/api/health)
 
-The free demo uses a serverless JavaScript backend with D1 storage and the match centre UI. It replays a timed sequence of simulated deliveries. Commentary uses templates, answers come from match statistics, and chat uses rule-based filtering. For live model inference and the Python WebSocket hub, run the Docker setup below.
+The public demo runs on Render. The free instance can sleep after 15 minutes without inbound traffic. Allow about a minute for a cold start. The app needs persistent storage to retain match history and accounts after restarts.
+
+## Included CPU model
+
+The Docker image includes [FLAN-T5 Small](https://huggingface.co/Xenova/flan-t5-small) (Google, ONNX conversion by Xenova, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)). The build downloads checksum-verified quantized weights. No API key or inference billing is required. One CPU inference at a time selects a short commentary line, a stored answer variant or an innings highlight. The model also assesses sentiment for directed insults, alongside local abuse filters. Sarcasm, multilingual abuse and false positives remain limitations. Keep the default settings for this mode.
 
 ## Start on a Mac with local AI
 
@@ -12,7 +16,7 @@ With Docker Desktop running, execute `bash launch-local.sh`. This starts a priva
 
 Check the footer for **AI connected** after a provider response passes validation. **AI starting** or **AI unavailable** means the app has no recent valid reply. The initial score does not wait for a model call. To stop this setup, run `docker compose -f compose.yaml -f compose.ai.yaml down`. For the separate GitHub and Railway commands, read [DEPLOY.md](DEPLOY.md).
 
-## Quick start without local AI
+## Quick start with Docker
 
 From this directory with Docker Desktop running, use
 
@@ -42,7 +46,7 @@ Python reads exported environment variables. Compose reads a local `.env`. No cl
 5. After the first online visit, turn off the network and reload. The last saved scorecard stays readable. Restore connectivity to catch up.
 6. Try the microphone in a browser with speech recognition. The bell enables in-tab wicket alerts and optional system notifications while the page stays open. Closed-browser Web Push is outside this build.
 
-## Enable the model
+## Optional hosted model
 
 Copy `.env.example` to `.env` for Compose. Set `LLM_API_KEY`, `LLM_MODEL` and the complete chat-completions endpoint in `LLM_URL`. Restart the service. For direct Python runs, export the same variables before starting the server. Never put credentials in the frontend, Git or submission text.
 
@@ -55,7 +59,7 @@ The default endpoint uses the OpenAI-compatible chat-completions format. Configu
 | Chat | Local filter followed by a model decision. Outages return 503 | Local pattern filter only |
 | Innings recap | Model selects three distinct recorded highlights | Deterministic ranked facts |
 
-At 2.5 seconds per delivery, continuous generation can issue roughly 34,560 commentary requests per day, plus recaps, questions and chat. Review quotas and cost before leaving it on. The server sends ball facts, questions or chat text to the configured provider. It never includes account credentials in prompts. The opening 52 deliveries are local fixture history. Live generation starts with the next ball.
+With a hosted provider, at 2.5 seconds per delivery, continuous generation can issue roughly 34,560 commentary requests per day, plus recaps, questions and chat. Review quotas and cost before leaving it on. The server sends ball facts, questions or chat text to the configured provider. It never includes account credentials in prompts. The opening 52 deliveries are local fixture history. Live generation starts with the next ball.
 
 The local Ollama profile uses a JSON schema with a bounded list of choice IDs. The backend validates each ID before mapping it to an approved sentence. A real deployment still needs verification against the selected model.
 

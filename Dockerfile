@@ -2,7 +2,10 @@ FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 DB_PATH=/data/match.db PORT=8080
 COPY requirements*.txt ./
-RUN pip install --no-cache-dir -r requirements-cluster.txt && mkdir -p /data && chown 10001:10001 /data
+RUN pip install --no-cache-dir -r requirements-render.txt && mkdir -p /data && chown 10001:10001 /data
+ENV OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 FLAN_MODEL_DIR=/opt/flan
+COPY fetch_model.py ./
+RUN python fetch_model.py /opt/flan
 COPY *.py schema.sql ./
 COPY web/ ./web/
 USER 10001:10001

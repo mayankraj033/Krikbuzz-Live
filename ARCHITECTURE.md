@@ -53,6 +53,9 @@ At the end of an over, map its total, including wides, to a bucket index. Distan
 
 ## How does AI avoid invented numbers?
 
+The default Docker image runs the quantized FLAN-T5 Small encoder and decoder through ONNX Runtime. The decoder is restricted to the labels of the verified choices for a ball, answer or highlight. For chat the classifier compares the positive and negative token scores for directed remarks, in addition to the abuse filter. Inference runs in a worker thread after the delivery is committed. An explicit Ollama transport or hosted API key takes priority over the bundled model.
+
+
 The database is the source of facts. The question router accepts a limited set of current-innings questions. A Python function computes the answer using the snapshot and ordered records. Tied leaders are included. No unsupported question or unavailable stat goes to an unrestricted generator. The model may return only one of the verified strings or the refusal. An invented number fails exact membership and the deterministic fact is used. Every answer includes its source sequence because play may continue while the question is processed.
 
 For commentary the model selects one of three ball-specific lines and receives only delivery facts. The app never infers shot direction, speed or field placement. Recaps choose three distinct recorded facts. This deliberately limits language variety. A failed commentary call leaves the instant line intact. There is no durable retry job for model outages.
