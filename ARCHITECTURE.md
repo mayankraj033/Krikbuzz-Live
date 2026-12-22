@@ -29,6 +29,29 @@ The default runs one Python service. The optional Docker profile adds Redis, Ngi
 | intelligence.py | Verified facts, intent recognition, permitted sentences, abuse detection and model calls |
 | web/app.js and web/sw.js | Event application, UI, speech, offline shell and last saved scorecard |
 
+## Data model
+
+[SQLite](schema.sql) and [PostgreSQL](postgres.sql) share the same logical keys. The public match ID stays `demo` across games. The game number separates rounds of play while the sequence keeps increasing.
+
+| Table | Primary key | What it stores |
+| --- | --- | --- |
+| users | id | Unique email, name, salted password hash and role |
+| sessions | digest | Token digest linked to a user, with an expiry |
+| matches | id | Last committed sequence and serialized scorecard |
+| balls | match_id, seq | Game, innings, delivery event, commentary and source. The innings index supports ordered reads. |
+| predictions | match_id, game, innings, over, user_id | One bucket per fan and nullable points until settlement |
+| chat | id | Match, sender, text and timestamp. Indexes support recent messages and per-user limits. |
+| summaries | match_id, game, innings | One serialized recap per innings |
+
+The leaderboard aggregates prediction points by user and game. A replay reads the ball log, while opening the match uses the current snapshot. The same transaction advances both so a restart cannot expose a score that is ahead of its delivery history.
+
+## Design trade-offs
+
+- **Single writer.** Serializing database work keeps scoring and lock decisions consistent. Slow database queries can delay the next commit, and the primary has no automatic failover.
+- **Full replay.** Keeping each delivery lets fans recover from an old cursor. Storage and the cost of replay from zero grow with uptime. The client normally starts from a snapshot.
+- **Bounded model output.** Selecting approved lines protects recorded numbers but limits language variety and the range of questions. The first score update can arrive before model commentary.
+- **Free hosting.** External PostgreSQL preserves the score across restarts. The first visitor after a sleep can wait for startup and the simulation pauses during sleep.
+
 ## Render storage
 
 The single Render primary uses a direct or pooled PostgreSQL URL supplied at runtime. The service verifies the server certificate and hostname on remote connections. One dedicated executor thread serializes database operations, leaving socket I/O on the event loop. Each delivery transaction writes the ball, sequence, score and points together. In-memory state is updated only after commit. Both replay and question data come from the database. A committed sequence survives an instance restart. No timed simulation runs while Render is asleep.

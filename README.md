@@ -14,7 +14,7 @@ The Docker image includes [FLAN-T5 Small](https://huggingface.co/Xenova/flan-t5-
 
 With Docker Desktop running, execute `bash launch-local.sh`. This starts a private Ollama container, downloads Qwen 2.5 0.5B and opens the match at [localhost on port 8092](http://localhost:8092). Choose a different free port with `KRIK_PORT=8093 bash launch-local.sh`. The first start needs internet access for images and model weights. No model account or API key is used. Small models may misclassify chat, particularly multilingual messages.
 
-Check the footer for **AI connected** after a provider response passes validation. **AI starting** or **AI unavailable** means the app has no recent valid reply. The initial score does not wait for a model call. To stop this setup, run `docker compose -f compose.yaml -f compose.ai.yaml down`. For the separate GitHub and Railway commands, read [DEPLOY.md](DEPLOY.md).
+Check the footer for **AI connected** after a provider response passes validation. **AI starting** or **AI unavailable** means the app has no recent valid reply. The initial score does not wait for a model call. To stop this setup, run `docker compose -f compose.yaml -f compose.ai.yaml down`. For deployment steps, read [DEPLOY.md](DEPLOY.md).
 
 ## Quick start with Docker
 
@@ -36,6 +36,34 @@ python server.py
 ```
 
 Python reads exported environment variables. Compose reads a local `.env`. No client build step is needed.
+
+## Test logins
+
+| Access | How to test |
+| --- | --- |
+| Guest | Open the [public demo](https://krikbuzz-live-uem6.onrender.com/) in a private window. Wait for **LIVE** and a score change. Open Scorecard or ask “Who is the top scorer?” without signing in. |
+| Fan | Select **Sign in → New here? Create an account**. Use a unique email, display name and a new password of at least eight characters. Sign out and sign back in with those details. There is no shared public account. |
+| Admin | For local testing only, set a new `ADMIN_EMAIL` and a random `ADMIN_PASSWORD` in the ignored `.env` before starting Compose. Generate a password with `openssl rand -hex 16`. Use the login endpoint with that pair. There is no default admin password. |
+
+For a repeatable login test without creating a public account, run the following from the project root with the Python dependencies installed.
+
+```sh
+python -m unittest discover -s tests -p test_api.py -v
+```
+
+The isolated fixture in [test_api.py](tests/test_api.py) signs up `fan@example.org` with `test-pass-123` in a temporary database. It checks role enforcement, login and logout. Those test credentials are never seeded into the demo.
+
+## Feature status
+
+| Area | Implementation and limits |
+| --- | --- |
+| Accounts and roles | Fan signup, bearer sessions, logout and server-side admin checks |
+| Live match | T20 simulator, legal-ball scoring, persistent deliveries and ordered WebSocket replay. The free host pauses when idle. |
+| Predictions and leaderboard | One points-only pick per fan per over. Server locks at the first delivery and settles the result at over end. |
+| Fan chat | Live messages, five per ten seconds per fan, local filters and model moderation |
+| Commentary and Ask | Background commentary and verified answer choices. Questions outside supported current-innings facts receive a refusal. |
+| Mobile and offline | Responsive views, saved scorecard, voice input where supported and wicket alerts while the page is open. No closed-browser push. |
+| Extensions | Three recorded highlights per completed innings when available. The optional Redis profile demonstrates two local hubs. Render runs one primary. |
 
 ## Try it
 
@@ -71,7 +99,11 @@ The local Ollama profile uses a JSON schema with a bounded list of choice IDs. T
 | HOST | 0.0.0.0 |
 | DB_PATH | data/match.db locally, /data/match.db in Docker |
 | ADMIN_EMAIL, ADMIN_PASSWORD | Optional bootstrap. Use a fresh email and a secret of at least 12 characters before first startup. Existing users are never promoted. |
-| LLM_API_KEY | Blank uses local templates unless the Ollama transport is enabled |
+| KRIK_PORT | Host port for Compose, default 8080 |
+| DATABASE_URL | Optional PostgreSQL connection string for Render or direct Python with the PostgreSQL driver. Takes precedence over DB_PATH. |
+| LLM_API_KEY | Optional hosted model key. Docker uses bundled FLAN by default. Direct Python without a configured model uses deterministic fallbacks. |
+| FLAN_MODEL_DIR | Docker sets /opt/flan. Local Python needs model weights and inference dependencies for this mode. |
+| LLM_TRANSPORT | ollama selects the Ollama profile. off disables bundled FLAN. |
 | LLM_URL, LLM_MODEL | See .env.example |
 | REDIS_URL | Unset in standalone mode. The cluster override configures it. |
 
@@ -118,6 +150,17 @@ python -m pip install playwright
 python -m playwright install chromium
 python tests/browser_smoke.py
 ```
+
+To test only guest access on the public site, run `python tests/guest.py` after installing Playwright and Chromium. It uses a fresh mobile browser context, waits for a live score update and opens both scorecard tables. It creates no accounts or messages. You can also run [Public demo guest check](https://github.com/mayankraj033/Krikbuzz-Live/actions/workflows/public-demo.yml) manually.
+
+## AI usage log
+
+| Date (IST) | Work and AI assistance |
+| --- | --- |
+| 21 Dec 2026 | Mayank supplied the brief and created the GitHub repository. ChatGPT/Codex generated substantial parts of the simulator, API, UI, tests, Docker setup, documentation and GitHub workflows and helped publish the code. |
+| 22 Dec 2026 | Mayank set up the Render service and connected Render and Neon. ChatGPT/Codex helped integrate bundled FLAN and PostgreSQL, check WebSocket delivery and replay, and prepare documentation and a signed-out browser check. |
+
+The app uses models separately at runtime for commentary, answer selection, moderation and highlights. See [the model guardrails](ARCHITECTURE.md#how-does-ai-avoid-invented-numbers) for the validation rules. The development log records assistance and does not certify individual authorship or review of every line.
 
 ## Optional Redis profile
 
