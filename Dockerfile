@@ -6,7 +6,7 @@ RUN pip install --no-cache-dir -r requirements-render.txt && mkdir -p /data && c
 ENV OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 FLAN_MODEL_DIR=/opt/flan
 COPY fetch_model.py ./
 RUN python fetch_model.py /opt/flan
-COPY *.py schema.sql ./
+COPY *.py schema.sql postgres.sql ./
 COPY web/ ./web/
 USER 10001:10001
 EXPOSE 8080

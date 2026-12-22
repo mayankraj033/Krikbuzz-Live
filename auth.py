@@ -4,11 +4,11 @@ import hmac
 import os
 import re
 import secrets
-import sqlite3
 import time
 from collections import defaultdict, deque
 
 from aiohttp import web
+from database import run, transaction
 
 
 def fail(status, message):
@@ -58,9 +58,9 @@ class Access:
         if admin and secret:
             if len(secret)<12:
                 raise ValueError('Use at least 12 characters for ADMIN_PASSWORD')
-            self.db.execute("INSERT OR IGNORE INTO users(email,name,password,role) VALUES (?,?,?,'admin')",
-                            (admin.strip().lower(),'Admin',hashed(secret)))
-            self.db.commit()
+            with transaction(self.db):
+                self.db.execute("""INSERT INTO users(email,name,password,role) VALUES (?,?,?,'admin')
+                    ON CONFLICT DO NOTHING""", (admin.strip().lower(),'Admin',hashed(secret)))
 
     def limit(self, label, key, count, span):
         now = time.monotonic()
@@ -73,12 +73,12 @@ class Access:
             fail(429,'Too many requests. Please wait a moment.')
         q.append(now)
 
-    def user(self, req, required=True):
+    async def user(self, req, required=True):
         method, _, token = req.headers.get('Authorization','').partition(' ')
         if method.lower()=='bearer' and token:
-            row = self.db.execute("""SELECT u.id,u.name,u.email,u.role FROM users u
+            row = await run(self.db, self.lookup, """SELECT u.id,u.name,u.email,u.role FROM users u
                 JOIN sessions s ON s.user_id=u.id WHERE s.digest=? AND s.expires>?""",
-                (digest(token),time.time())).fetchone()
+                (digest(token),time.time()))
             if row:
                 return dict(row)
         if required:
@@ -97,27 +97,37 @@ class Access:
             if signup:
                 name = field(data,'name',36)
                 value = await asyncio.to_thread(hashed, secret)
-                try:
-                    with self.db:
-                        self.db.execute("INSERT INTO users(email,name,password,role) VALUES (?,?,?,'fan')",
-                                        (email,name,value))
-                except sqlite3.IntegrityError:
+                row = await run(self.db, self.register, email, name, value)
+                if not row:
                     fail(409,'Email already registered. Try signing in.')
-            row = self.db.execute('SELECT * FROM users WHERE email=?',(email,)).fetchone()
-            if not signup:
+            else:
+                row = await run(self.db, self.lookup, 'SELECT * FROM users WHERE email=?',(email,))
                 value = await asyncio.to_thread(hashed,secret,row['password'].split('$')[0] if row else None)
                 if not row or not hmac.compare_digest(value,row['password']):
                     fail(401,'Incorrect email or password.')
         token = secrets.token_urlsafe(32)
-        with self.db:
-            self.db.execute('DELETE FROM sessions WHERE expires<=?', (time.time(),))
-            self.db.execute('INSERT INTO sessions VALUES (?,?,?)',
-                            (digest(token),row['id'],int(time.time())+604800))
+        await run(self.db, self.session, row['id'], digest(token))
         return web.json_response(dict(token=token,user={k:row[k] for k in ('id','email','name','role')}))
 
+    def register(self, email, name, value):
+        with transaction(self.db):
+            return self.db.execute("""INSERT INTO users(email,name,password,role) VALUES (?,?,?,'fan')
+                ON CONFLICT(email) DO NOTHING RETURNING *""", (email,name,value)).fetchone()
+
+    def lookup(self, sql, params):
+        return self.db.execute(sql, params).fetchone()
+
+    def session(self, uid, token_hash):
+        with transaction(self.db):
+            self.db.execute('DELETE FROM sessions WHERE expires<=?', (int(time.time()),))
+            self.db.execute('INSERT INTO sessions VALUES (?,?,?)',
+                            (token_hash,uid,int(time.time())+604800))
+
+    def revoke(self, token_hash):
+        with transaction(self.db):
+            self.db.execute('DELETE FROM sessions WHERE digest=?', (token_hash,))
+
     async def logout(self, req):
-        self.user(req)
-        with self.db:
-            self.db.execute('DELETE FROM sessions WHERE digest=?',
-                            (digest(req.headers['Authorization'].partition(' ')[2]),))
+        await self.user(req)
+        await run(self.db, self.revoke, digest(req.headers['Authorization'].partition(' ')[2]))
         return web.json_response({'ok':True})

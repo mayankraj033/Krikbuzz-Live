@@ -47,13 +47,13 @@ class Replica(unittest.IsolatedAsyncioTestCase):
                 primary.publisher=Publisher('test')
                 queue=primary.publisher.queue
                 for _ in range(8):
-                    primary.tick(1)
+                    await primary.tick(1)
                 async with TestClient(TestServer(app)) as client:
                     # Delay delivery of the first eight notifications until after replay.
                     hub.ready=True
                     ws=await client.ws_connect('/ws?matchId=demo&since=2&view=centre')
                     task=asyncio.create_task(consume(hub,Subscription(queue)))
-                    primary.tick(4)
+                    await primary.tick(4)
                     events=[]
                     async with asyncio.timeout(3):
                         while True:

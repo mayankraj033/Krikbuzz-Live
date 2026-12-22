@@ -1,6 +1,17 @@
 # Release checklist
 
-## Mac shortcuts
+## Render with Neon PostgreSQL
+
+The public service is [Krikbuzz Live](https://krikbuzz-live-uem6.onrender.com/). Build the root Dockerfile from main. Select one free instance, keep the default command and use `/api/health` for health checks. The bundled FLAN-T5 model needs no external key. Model weights are downloaded during the image build.
+
+1. Use a dedicated PostgreSQL database near the service. Apply `postgres.sql` as the owner and grant a separate app role read/write access to these tables and their sequences. For a new empty database the server can alternatively initialize the schema if its role has permission.
+2. Store the PostgreSQL URI as `DATABASE_URL` in the service environment. Keep credentials out of source control and build logs. An unset URL uses the local SQLite path. Local SQLite files on the free web service are temporary.
+3. Deploy the latest main commit. Check `/api/matches/demo/centre` for `storage=postgres` and `aiStatus=ready` after several deliveries. Run `python tests/verify_live.py https://krikbuzz-live-uem6.onrender.com` with the Python dependencies installed.
+4. To exercise the restart test locally use a disposable PostgreSQL database, install `requirements-render.txt`, export `TEST_DATABASE_URL` and run `python -m unittest discover -s tests -v`. The test creates and removes its own schema. Set `TEST_FLAN_DIR` to a directory prepared with `python fetch_model.py /tmp/flan` for bundled inference tests.
+
+A free instance can sleep when idle and pause deliveries. Watch the database storage and compute quotas. The historical replay endpoint returns the entire requested range, so always keep a cursor. There is no automatic deletion of archived deliveries.
+
+## Alternative Mac shortcuts for Railway
 
 Run these from the extracted project. The first command installs the two CLIs through Homebrew. The next commands are independent.
 

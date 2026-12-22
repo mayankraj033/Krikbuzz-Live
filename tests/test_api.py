@@ -63,7 +63,7 @@ class Contract(unittest.IsolatedAsyncioTestCase):
             self.match.store.tick(0)
         ws=await self.http.ws_connect('/ws?matchId=demo&since=25')
         for _ in range(4):
-            self.match.tick('Wd')
+            await self.match.tick('Wd')
         seqs=[]
         async with asyncio.timeout(5):
             while len(seqs)<279:
@@ -89,11 +89,11 @@ class Contract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sorted(r.status for r in responses),[200,409,409,409])
         for r in responses:
             await r.read()
-        self.match.tick('Wd')
+        await self.match.tick('Wd')
         await self.post(route,target,token,409)
         await self.post(route,dict(target,over=2,bucket='11+'),token)
         for x in [4,1,0,0,0,0,6,0,0,0,0,0]:
-            self.match.tick(x)
+            await self.match.tick(x)
         leaders=await (await self.http.get(BASE+'leaderboard')).json()
         self.assertEqual(leaders['leaderboard'][0],dict(id=1,name='Fan',points=13,correct=1,played=2))
 
@@ -109,12 +109,12 @@ class Contract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.match.store.messages()),5)
 
     async def test_questions_and_summary(self):
-        self.match.tick(6)
+        await self.match.tick(6)
         for q,expected in [('Who is the top scorer?','Rohit Sharma with 6'),
                            ('Tomorrow weather?',REFUSAL)]:
             self.assertIn(expected,(await self.post(BASE+'ask',{'question':q}))['answer'])
         for _ in range(10):
-            self.match.tick('W')
+            await self.match.tick('W')
         await asyncio.sleep(0)
         self.assertEqual(len(self.match.store.latest_summary()['highlights']),3)
 
@@ -136,7 +136,7 @@ class Contract(unittest.IsolatedAsyncioTestCase):
             self.match.ai.url=str(mock.make_url('/chat'))
             self.match.ai.key='local-test'
             ws=await self.http.ws_connect('/ws?matchId=demo&since=0')
-            self.match.tick(4)
+            await self.match.tick(4)
             event=await asyncio.wait_for(ws.receive_json(),1)
             self.assertEqual((event['type'],event['source']),('ball','template'))
             gate.set()

@@ -4,7 +4,7 @@ A phone-first India vs Australia T20 match centre. The simulator delivers a ball
 
 [Open the public demo](https://krikbuzz-live-uem6.onrender.com) · [Check API health](https://krikbuzz-live-uem6.onrender.com/api/health)
 
-The public demo runs on Render. The free instance can sleep after 15 minutes without inbound traffic. Allow about a minute for a cold start. The app needs persistent storage to retain match history and accounts after restarts.
+The public demo runs on Render. The free instance can sleep after 15 minutes without inbound traffic. Allow about a minute for a cold start. Render uses Neon PostgreSQL for durable storage. A sleeping server pauses the simulator. The next launch resumes at the last committed sequence. See [deployment instructions](DEPLOY.md) for setup and verification.
 
 ## Included CPU model
 

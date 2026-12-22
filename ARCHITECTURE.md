@@ -6,7 +6,7 @@
 flowchart TD
   Client[Phone or desktop] -->|HTTP| API[aiohttp primary]
   Clock[2.5 second simulator] --> API
-  API -->|Atomic write| Store[(SQLite WAL)]
+  API -->|Atomic write| Store[(PostgreSQL or SQLite)]
   API -->|Committed events| Hub[Local WebSocket hub]
   Hub --> Client
   API -->|Background requests| Model[Language model]
@@ -22,24 +22,30 @@ The default runs one Python service. The optional Docker profile adds Redis, Ngi
 | File | Responsibility |
 | --- | --- |
 | cricket.py | Rules, strike, six legal deliveries per over, innings transitions and bucket points |
-| schema.sql and store.py | Persistent events, aggregate match state, fan picks, users, messages and summaries |
+| schema.sql, postgres.sql, database.py and store.py | Persistent events, aggregate match state, fan picks, users, messages and summaries |
 | server.py and auth.py | HTTP routes, rate limits, session checks, clock and model tasks |
 | hub.py | WebSocket queues, replay and live ordering |
 | stream.py and replica.py | Optional Redis transport and read-only process |
 | intelligence.py | Verified facts, intent recognition, permitted sentences, abuse detection and model calls |
 | web/app.js and web/sw.js | Event application, UI, speech, offline shell and last saved scorecard |
 
+## Render storage
+
+The single Render primary uses a direct or pooled PostgreSQL URL supplied at runtime. The service verifies the server certificate and hostname on remote connections. One dedicated executor thread serializes database operations, leaving socket I/O on the event loop. Each delivery transaction writes the ball, sequence, score and points together. In-memory state is updated only after commit. Both replay and question data come from the database. A committed sequence survives an instance restart. No timed simulation runs while Render is asleep.
+
+The optional Redis profile is for local SQLite deployments. A second independent match simulator should never be attached to the same database. A PostgreSQL failure does not create a temporary SQLite game.
+
 ## One ball from start to finish
 
 1. The simulator wakes every 2.5 seconds. An authorized admin may trigger an extra delivery. The simulator samples a dot, runs, wicket or wide. In this simplified T20 model, a wide adds one extra and every wicket is credited to the bowler. Byes, no-balls, run-outs, rain and super overs are outside the event vocabulary.
-2. A SQLite immediate transaction reads the latest snapshot. If the previous innings ended, the next one starts now. After the second innings the game number increases and the sequence continues.
+2. The writer locks the match row in PostgreSQL, or uses an immediate transaction in SQLite, and reads the latest snapshot. If the previous innings ended, the next one starts now. After the second innings the game number increases and the sequence continues.
 3. The scorer updates the batter, bowler, strike, total, wickets and legal balls. The overs display uses integer division and remainder. For example, 17 legal balls is 2.5 overs and a score of 34 gives a run rate of 34 × 6 ÷ 17 = 12.00.
 4. The transaction inserts the delivery using the composite key (match_id, seq), writes the updated scorecard and settles any finished over. A failure rolls back the whole delivery.
 5. After commit, the service queues the ball with an immediate local line. Each fan has an independent sender. A configured model may subsequently update the same line by seq. No model request runs inside the transaction or delays the first broadcast.
 
 ## How does a returning fan catch up?
 
-A fan has applied 81 and the server has reached 85. The client reconnects with `since=81`. The hub registers the socket and reads 85 without yielding to the event loop. Its single sender streams 82 through 85 from SQLite in order. If 86 arrives during replay, the queue holds it until replay finishes. A centre client also gets the scorecard at 85 before the live stream continues.
+A fan has applied 81 and the server has reached 85. The client reconnects with `since=81`. The hub registers the socket and reads 85 without yielding to the event loop. Its single sender streams 82 through 85 from persistent storage in order. If 86 arrives during replay, the queue holds it until replay finishes. A centre client also gets the scorecard at 85 before the live stream continues.
 
 The client ignores already applied events and reconnects on a gap. The server enforces this order too, including when a replica sees a late Redis notification already covered by its database read. Replay reads 128 records at a time. If a queue reaches 512 entries, that connection is closed for replay. A stalled connection is retried in the browser with capped exponential backoff. Chat and leaderboard state are refreshed by HTTP after a reconnect.
 
@@ -47,7 +53,7 @@ The WebSocket guarantee is ordered recovery with duplicate suppression. The simu
 
 ## How do picks stay fair?
 
-The server returns the only open (game, innings, over) in `next`. The first delivery of an over locks it, including a wide. After the sixth legal ball, the upcoming over stays open until its first delivery. Signup cannot assign a role. The server derives user ID from the token and verifies the target inside an immediate transaction. A database primary key prevents two tabs claiming the same over.
+The server returns the only open (game, innings, over) in `next`. The first delivery of an over locks it, including a wide. After the sixth legal ball, the upcoming over stays open until its first delivery. Signup cannot assign a role. The server derives user ID from the token and verifies the target inside the same locking protocol as the scorer. A database primary key prevents two tabs claiming the same over.
 
 At the end of an over, map its total, including wides, to a bucket index. Distance zero awards 10, distance one awards 3, and distance two awards 0. A final partial over is settled at innings end. A pick for a future over that never starts is voided. Each game has a new leaderboard. Submitted picks are private and only aggregate results appear on the leaderboard.
 
@@ -60,7 +66,7 @@ The database is the source of facts. The question router accepts a limited set o
 
 For commentary the model selects one of three ball-specific lines and receives only delivery facts. The app never infers shot direction, speed or field placement. Recaps choose three distinct recorded facts. This deliberately limits language variety. A failed commentary call leaves the instant line intact. There is no durable retry job for model outages.
 
-Chat rejects locally recognized abuse first. With a key, only an explicit model allow decision permits storage. Invalid decisions and provider errors return 503. The fallback filter alone cannot recognize all contextual or multilingual abuse. Rate limits apply per user, including an independent database check before write. Signed-in requests use an opaque random token, stored as a digest with an expiry. Passwords use salted scrypt off the event loop. The app renders user text with escaping.
+Chat rejects locally recognized abuse first. With a configured model, only an explicit model allow decision permits storage. Invalid decisions and provider errors return 503. The fallback filter alone cannot recognize all contextual or multilingual abuse. Rate limits apply per user, including an independent database check before write. Signed-in requests use an opaque random token, stored as a digest with an expiry. Passwords use salted scrypt off the event loop. The app renders user text with escaping.
 
 ## What breaks first at 100,000 fans?
 

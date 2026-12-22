@@ -5,6 +5,7 @@ from aiohttp import WSMsgType, web
 
 from auth import fail
 from store import pack
+from database import Postgres, run
 
 
 def since(req):
@@ -20,6 +21,14 @@ class Hub:
         self.clients={}
         self.tasks=set()
         self.ready=True
+        # This primary is the sole writer. PG snapshots change only after commit.
+        self.current = store.snapshot() if isinstance(store.db, Postgres) else None
+
+    def snapshot(self):
+        return self.current or self.store.snapshot()
+
+    async def query(self, method, *args):
+        return await run(self.store.db, method, *args)
 
     def spawn(self, coro):
         task=asyncio.create_task(coro)
@@ -45,7 +54,7 @@ class Hub:
         if req.query.get('matchId') != 'demo':
             fail(404,'Unknown match.')
         cursor=since(req)
-        if cursor > self.store.snapshot()['seq']:
+        if cursor > self.snapshot()['seq']:
             fail(400,'Cursor is ahead of the match.')
         ws=web.WebSocketResponse(heartbeat=20,max_msg_size=1024,compress=False)
         await ws.prepare(req)
@@ -54,7 +63,7 @@ class Hub:
             return ws
         # Registration and the snapshot read have no intervening await.
         queue=self.clients[ws]=asyncio.Queue(maxsize=512)
-        snapshot=self.store.snapshot()
+        snapshot=self.snapshot()
         high=snapshot['seq']
         live_view=req.query.get('view')=='centre'
 
@@ -62,7 +71,7 @@ class Hub:
             last=cursor
             try:
                 while last < high:
-                    page=self.store.balls(last,limit=min(128,high-last))
+                    page=await self.query(self.store.balls,last,None,min(128,high-last))
                     for b in page:
                         await ws.send_str(pack(b))
                         last=b['seq']
