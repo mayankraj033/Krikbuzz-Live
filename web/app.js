@@ -20,7 +20,7 @@ const set = (id,html)=>{ if($(id).innerHTML!==html) $(id).innerHTML=html }
 let token=sessionStorage.getItem('token')||'', user=null, state=null, target=null
 let seq=0, balls=[], board=[], messages=[], picks=[], view='live', filter='all', limit=20
 let live=false, signup=false, alerts=false, toastTimer, socket, reconnectTimer, retries=0, pending=false
-let summary=null, firstLoad=true, lastUpdate=0, revision=0
+let summary=null, firstLoad=true, loading=false, lastUpdate=0, revision=0
 function toast(text){
   $('toast').textContent=text
   $('toast').hidden=false
@@ -46,8 +46,12 @@ function connection(ok){
   $('chatStatus').textContent=ok?'Live':'Paused'
   $('chatStatus').classList.toggle('on',ok)
   $('notice').hidden=ok
-  $('notice').textContent=!state?'Connecting to the match…':'Showing the last saved score. Reconnecting…'
   drawPicks()
+  if(ok)return
+  const saved=balls.at(-1)?.timestamp
+  const at=saved?' at '+new Date(saved).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''
+  const fallback=saved?'Last delivery'+at+'. ':''
+  $('notice').textContent=fallback+(navigator.onLine?(state?'Reconnecting…':'Connecting to the match…'):'Offline. Updates resume when you reconnect.')
 }
 function record(){
   try {localStorage.setItem('match-v1',JSON.stringify({state,seq,balls,summary}))}catch{}
@@ -78,46 +82,79 @@ async function refresh(){
     if(current!==revision || token!==identity || data.state.game!==state?.game)return
     const latestId=data.chat.at(-1)?.id??0
     data.chat.push(...messages.filter(m=>m.id>latestId))
+    // Model updates for earlier deliveries may have landed while disconnected.
+    if(state.innings===data.state.innings){
+      const bySeq=new Map(data.balls.map(b=>[b.seq,b]))
+      let changed=false
+      for(const ball of balls){
+        const saved=bySeq.get(ball.seq)
+        if(saved?.source==='model' && ball.source!=='model'){
+          Object.assign(ball,{commentary:saved.commentary,source:saved.source})
+          changed=true
+        }
+      }
+      if(changed){drawFeed();record()}
+    }
     hydrate(data)
   }catch(e){toast(e.message)}
 }
 function retry(){
   connection(false)
   clearTimeout(reconnectTimer)
-  reconnectTimer=setTimeout(connect,Math.min(10000,500*2**Math.min(retries++,5)))
+  if(navigator.onLine)reconnectTimer=setTimeout(connect,Math.min(10000,500*2**Math.min(retries++,5)))
+}
+function recap(count,runs,wickets){
+  const label=(n,one,many)=>n+' '+(n===1?one:many)
+  return 'Caught up · '+label(count,'delivery','deliveries')+' · '+label(runs,'run','runs')+' · '+label(wickets,'wicket','wickets')
 }
 async function connect(){
-  if(socket && socket.readyState<2)return
+  if(loading || (socket && socket.readyState<2))return
   clearTimeout(reconnectTimer)
+  if(live || !navigator.onLine)connection(false)
+  if(!navigator.onLine)return
   try{
     if(firstLoad){
+      loading=true
       const data=await api('centre')
+      if(!navigator.onLine)return
       state=data.state;seq=data.seq;target=data.next;balls=data.balls
       hydrate(data)
       render()
       firstLoad=false
     }
-    if(socket && socket.readyState<2)return
+    // Stage replay per socket. A dropped connection discards only unconfirmed
+    // deliveries, leaving the visible score and reconnect cursor in sync.
+    let cursor=seq, staged=[], runs=0, wickets=0, crossed=false
     const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?matchId=demo&view=centre&since='+seq)
     lastUpdate=Date.now()
     ws.onmessage=({data})=>{
+      if(ws!==socket || ws.readyState>=2)return
       lastUpdate=Date.now()
-      if(ws!==socket)return
       const msg=JSON.parse(data)
       if(msg.type==='ball'){
-        if(msg.seq<=seq)return
-        if(msg.seq!==seq+1){ws.close();return}
-        seq=msg.seq
-        if(balls.length && (balls[0].game!==msg.game || balls[0].innings!==msg.innings)){
-          balls=[];limit=20
+        if(msg.seq<=cursor)return
+        if(msg.seq!==cursor+1){ws.close();return}
+        cursor=msg.seq
+        const prior=staged.at(-1)||state
+        if(prior.game!==msg.game || prior.innings!==msg.innings){
+          staged=[];crossed=true
         }
-        balls.push(msg)
-        if(live && msg.wicket && alerts)wicket(msg)
+        staged.push(msg)
+        runs+=msg.runs
+        if(msg.wicket)wickets++
       }else if(msg.type==='state'){
-        if(seq!==msg.seq){ws.close();return}
-        const changed=!live||state?.game!==msg.state.game||state?.innings!==msg.state.innings
+        if(cursor!==msg.seq){ws.close();return}
+        const count=cursor-seq
+        const changed=!live||crossed
+        if(crossed){balls=[];limit=20}
+        balls.push(...staged)
+        seq=cursor
         state=msg.state;target=msg.next;modelStatus(msg.aiStatus)
-        if(!live){connection(true);retries=0}
+        if(!live){
+          connection(true);retries=0
+          if(count)toast(recap(count,runs,wickets))
+        }else if(alerts && staged.at(-1)?.wicket)wicket(staged.at(-1))
+        staged=[];runs=0;wickets=0;crossed=false
         if(changed || (user && balls.at(-1)?.complete))refresh()
         render()
       }else if(msg.type==='chat'){
@@ -133,7 +170,7 @@ async function connect(){
     }
     ws.onclose=()=>{if(socket===ws)retry()}
     ws.onerror=()=>ws.close()
-  }catch{retry()}
+  }catch{retry()}finally{loading=false}
 }
 // Recover half-open connections when the radio changes networks.
 setInterval(()=>{
@@ -145,7 +182,13 @@ setInterval(()=>{
   }
 },4000)
 window.addEventListener('online',connect)
-window.addEventListener('offline',()=>{socket?.close();connection(false)})
+window.addEventListener('offline',()=>{
+  clearTimeout(reconnectTimer)
+  const old=socket
+  socket=null
+  old?.close()
+  connection(false)
+})
 window.addEventListener('pageshow',()=>{if(!firstLoad)connect()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden && !firstLoad)connect()})
 function render(){
@@ -356,7 +399,12 @@ function wicket(b){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 try{
   const old=JSON.parse(localStorage.getItem('match-v1'))
-  if(old){({state,seq,balls,summary}=old);render()}
+  if(old && Array.isArray(old.balls) && old.state && old.balls.at(-1)?.seq===old.seq){
+    state=old.state;seq=old.seq;balls=old.balls;summary=old.summary
+    render()
+    // A page reopened offline should resume the saved cursor when the radio returns.
+    if(!navigator.onLine)firstLoad=false
+  }
 }catch{}
 connection(false)
 connect()

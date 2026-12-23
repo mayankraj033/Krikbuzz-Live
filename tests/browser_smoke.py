@@ -35,13 +35,36 @@ def run(url):
         page.locator('button[data-view="scorecard"]').click()
         expect(page.locator('#stats')).to_contain_text('Batting')
         page.evaluate('navigator.serviceWorker.ready.then(()=>true)')
+        # Wait for the server to advance while this phone has no network.
         context.set_offline(True)
+        expect(page.locator('#status')).to_have_text('OFFLINE')
+        saved=page.evaluate("JSON.parse(localStorage.getItem('match-v1')).seq")
         page.reload()
         expect(page.locator('#status')).to_have_text('OFFLINE')
         page.locator('button[data-view="scorecard"]').click()
         expect(page.locator('#stats')).to_contain_text('Batting')
-        context.set_offline(False)
+        expect(page.locator('#notice')).to_contain_text('Last delivery at')
+        assert page.evaluate("JSON.parse(localStorage.getItem('match-v1')).seq")==saved
+        # A separate API client observes the server without restoring the page.
+        observer=p.request.new_context(base_url=url)
+        try:
+            for _ in range(20):
+                high=observer.get('/api/matches').json()['matches'][0]['seq']
+                if high>=saved+2:
+                    break
+                page.wait_for_timeout(400)
+            assert high>=saved+2, 'Simulator did not advance during disconnect'
+        finally:
+            observer.dispose()
+        with page.expect_websocket() as resumed:
+            context.set_offline(False)
+        assert resumed.value.url.endswith('since='+str(saved))
         expect(page.locator('#status')).to_have_text('LIVE',timeout=15000)
+        expect(page.locator('#toast')).to_contain_text('Caught up')
+        restored=page.evaluate("JSON.parse(localStorage.getItem('match-v1'))")
+        assert restored['seq']>=high
+        assert restored['seq']==restored['balls'][-1]['seq']
+        assert restored['state']['runs']==restored['balls'][-1]['score']['runs']
         assert not errors, errors
         browser.close()
 

@@ -70,6 +70,10 @@ The optional Redis profile is for local SQLite deployments. A second independent
 
 A fan has applied 81 and the server has reached 85. The client reconnects with `since=81`. The hub registers the socket and reads 85 without yielding to the event loop. Its single sender streams 82 through 85 from persistent storage in order. If 86 arrives during replay, the queue holds it until replay finishes. A centre client also gets the scorecard at 85 before the live stream continues.
 
+The browser keeps a temporary cursor for each socket. It stages new deliveries until it receives the matching scorecard. Only then does it update the saved cursor, score and feed together. If the phone drops out again mid-replay, the next socket asks for the same unconfirmed range. An offline reload also uses the saved cursor. A fresh online visit starts from the latest HTTP snapshot.
+
+During replay the client counts deliveries, runs and wickets across innings, but keeps only the active innings for display. On reconnect it shows the totals once, suppresses old wicket notifications and refreshes model commentary for balls already on screen. The last delivery time on an offline screen comes from the server event, so reloading does not make the score appear newer.
+
 The client ignores already applied events and reconnects on a gap. The server enforces this order too, including when a replica sees a late Redis notification already covered by its database read. Replay reads 128 records at a time. If a queue reaches 512 entries, that connection is closed for replay. A stalled connection is retried in the browser with capped exponential backoff. Chat and leaderboard state are refreshed by HTTP after a reconnect.
 
 The WebSocket guarantee is ordered recovery with duplicate suppression. The simulator cannot guarantee an event every 2.5 seconds while its host is asleep, its event loop is blocked or the disk is unavailable. A restart resumes after the last committed sequence.

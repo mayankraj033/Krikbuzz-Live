@@ -71,7 +71,7 @@ The isolated fixture in [test_api.py](tests/test_api.py) signs up `fan@example.o
 2. Use Sign in → Create an account. Pick the number of runs in the displayed over. A tap saves the pick immediately. The leaderboard updates after the over. Points have no cash value and there are no prizes or stakes.
 3. Send a chat message in one tab and watch the second tab. The sixth message within ten seconds is rejected.
 4. Ask “Who is the top scorer?”, “How many sixes?”, “What happened on the last ball?” or “Runs in the last over?” Answers refer to the current innings. Ask for the weather to check refusal.
-5. After the first online visit, turn off the network and reload. The last saved scorecard stays readable. Restore connectivity to catch up.
+5. After the first online visit, turn off the network and reload. The last saved scorecard stays readable. Wait for a few deliveries, then restore connectivity. The catch-up message shows deliveries, runs and wickets since the last saved score. Wides count as deliveries and extras, without advancing the legal ball count.
 6. Try the microphone in a browser with speech recognition. The bell enables in-tab wicket alerts and optional system notifications while the page stays open. Closed-browser Web Push is outside this build.
 
 ## Optional hosted model
@@ -159,6 +159,7 @@ To test only guest access on the public site, run `python tests/guest.py` after 
 | --- | --- |
 | 21 Dec 2026 | Mayank supplied the brief and created the GitHub repository. ChatGPT/Codex generated substantial parts of the simulator, API, UI, tests, Docker setup, documentation and GitHub workflows and helped publish the code. |
 | 22 Dec 2026 | Mayank set up the Render service and connected Render and Neon. ChatGPT/Codex helped integrate bundled FLAN and PostgreSQL, check WebSocket delivery and replay, and prepare documentation and a signed-out browser check. |
+| 23 Dec 2026 | ChatGPT/Codex updated the browser to keep replay and saved scores consistent, added a catch-up message and expanded tests for interrupted connections and offline reloads. |
 
 The app uses models separately at runtime for commentary, answer selection, moderation and highlights. See [the model guardrails](ARCHITECTURE.md#how-does-ai-avoid-invented-numbers) for the validation rules. The development log records assistance and does not certify individual authorship or review of every line.
 
