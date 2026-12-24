@@ -108,6 +108,17 @@ class Contract(unittest.IsolatedAsyncioTestCase):
         await ws.close()
         self.assertEqual(len(self.match.store.messages()),5)
 
+    async def test_chat_limit_is_per_fan(self):
+        first=await self.fan()
+        second=(await self.post("/api/auth/signup",dict(FAN,email="second@example.org",name="Second")))["token"]
+        for i in range(5):
+            await self.post(BASE+"chat",{"text":f"Cheer {i}"},first)
+        await self.post(BASE+"chat",{"text":"Too soon"},first,429)
+        await self.post(BASE+"chat",{"text":"Great catch!"},second)
+        messages=self.match.store.messages()
+        self.assertEqual(len(messages),6)
+        self.assertEqual(messages[-1]["name"],"Second")
+
     async def test_questions_and_summary(self):
         await self.match.tick(6)
         for q,expected in [('Who is the top scorer?','Rohit Sharma with 6'),

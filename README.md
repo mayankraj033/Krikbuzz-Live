@@ -160,6 +160,7 @@ To test only guest access on the public site, run `python tests/guest.py` after 
 | 21 Dec 2026 | Mayank supplied the brief and created the GitHub repository. ChatGPT/Codex generated substantial parts of the simulator, API, UI, tests, Docker setup, documentation and GitHub workflows and helped publish the code. |
 | 22 Dec 2026 | Mayank set up the Render service and connected Render and Neon. ChatGPT/Codex helped integrate bundled FLAN and PostgreSQL, check WebSocket delivery and replay, and prepare documentation and a signed-out browser check. |
 | 23 Dec 2026 | ChatGPT/Codex updated the browser to keep replay and saved scores consistent, added a catch-up message and expanded tests for interrupted connections and offline reloads. |
+| 24 Dec 2026 | ChatGPT/Codex added a regression test verifying that one fan hitting the chat limit leaves other fans free to post. |
 
 The app uses models separately at runtime for commentary, answer selection, moderation and highlights. See [the model guardrails](ARCHITECTURE.md#how-does-ai-avoid-invented-numbers) for the validation rules. The development log records assistance and does not certify individual authorship or review of every line.
 
