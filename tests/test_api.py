@@ -42,7 +42,8 @@ class Contract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await (await self.http.get('/api/health')).json(),{'status':'ok'})
         matches=await (await self.http.get('/api/matches')).json()
         self.assertEqual(matches['matches'][0]['id'],'demo')
-        self.assertEqual((await self.http.get(BASE+'balls?since=-1')).status,400)
+        for cursor in ('-1', 'abc', '1.5', '9'*19):
+            self.assertEqual((await self.http.get(BASE+'balls?since='+cursor)).status,400,cursor)
         self.assertEqual((await self.http.get('/api/matches/unknown/balls')).status,404)
 
     async def test_roles_login_and_revocation(self):
